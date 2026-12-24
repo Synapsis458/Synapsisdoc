@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caja de Herramientas Docente</title>
+<style>
+  :root { --rojo:#dc2626; --tinta:#0f172a; --gris:#64748b; --linea:#e2e8f0; --fondo:#f1f5f9; --nav:#0f172a; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fondo); color:var(--tinta); }
+  #app { display:none; height:100vh; }
+  #app.on { display:flex; }
+
+  /* ---- Menú lateral ---- */
+  #nav { width:250px; min-width:250px; background:var(--nav); color:#e2e8f0; display:flex; flex-direction:column; transition:width .2s, min-width .2s; overflow:hidden; }
+  #nav.collapsed { width:66px; min-width:66px; }
+  .nav-top { display:flex; align-items:center; gap:10px; padding:14px 14px; border-bottom:1px solid rgba(255,255,255,.08); }
+  .brand-ico { font-size:22px; line-height:1; flex:0 0 auto; }
+  .brand-txt { display:flex; flex-direction:column; min-width:0; }
+  .brand-txt b { font-size:14px; white-space:nowrap; }
+  .brand-txt small { font-size:11px; color:#94a3b8; white-space:nowrap; }
+  #collapse { margin-left:auto; background:none; border:none; color:#94a3b8; font-size:18px; cursor:pointer; padding:4px 6px; border-radius:8px; flex:0 0 auto; }
+  #collapse:hover { background:rgba(255,255,255,.08); color:#fff; }
+  #nav.collapsed .brand-txt { display:none; }
+  #nav.collapsed .nav-top { justify-content:center; }
+
+  .nav-sec { padding:12px 10px 4px; font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:#64748b; white-space:nowrap; }
+  #nav.collapsed .nav-sec { text-align:center; font-size:9px; }
+  #mods { flex:1; overflow-y:auto; padding:4px 10px; }
+  .mod { width:100%; display:flex; align-items:center; gap:12px; padding:10px 12px; margin-bottom:4px; background:none; border:none; color:#cbd5e1; border-radius:10px; cursor:pointer; text-align:left; font-size:14px; transition:background .15s; }
+  .mod:hover:not(:disabled) { background:rgba(255,255,255,.07); color:#fff; }
+  .mod.active { background:var(--rojo); color:#fff; font-weight:600; }
+  .mod:disabled { opacity:.45; cursor:default; }
+  .mod .ico { font-size:18px; flex:0 0 auto; width:22px; text-align:center; }
+  .mod .lbl { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mod .badge { margin-left:auto; font-size:9px; background:#334155; color:#94a3b8; padding:2px 6px; border-radius:999px; white-space:nowrap; }
+  #nav.collapsed .lbl, #nav.collapsed .badge { display:none; }
+  #nav.collapsed .mod { justify-content:center; gap:0; padding:10px 0; }
+
+  .nav-foot { border-top:1px solid rgba(255,255,255,.08); padding:12px 12px; }
+  .who { display:flex; align-items:center; gap:8px; font-size:12px; color:#cbd5e1; margin-bottom:10px; min-width:0; }
+  .who .av { flex:0 0 auto; width:26px; height:26px; border-radius:50%; background:#1e293b; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:#fff; }
+  .who .em { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #nav.collapsed .who .em, #nav.collapsed #logout .lbl { display:none; }
+  #nav.collapsed .who { justify-content:center; }
+  #logout { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; padding:9px; background:rgba(255,255,255,.06); color:#fca5a5; border:1px solid rgba(248,113,113,.25); border-radius:10px; cursor:pointer; font-size:13px; font-weight:600; }
+  #logout:hover { background:rgba(248,113,113,.14); color:#fff; }
+
+  /* ---- Área principal ---- */
+  main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .top { height:52px; background:#fff; border-bottom:1px solid var(--linea); display:flex; align-items:center; gap:12px; padding:0 16px; }
+  #burger { display:none; background:none; border:none; font-size:20px; cursor:pointer; color:var(--gris); }
+  .top .title { font-size:15px; font-weight:600; }
+  .top .sub { font-size:12px; color:var(--gris); }
+  #frame { flex:1; width:100%; border:none; background:#fff; }
+
+  /* ---- Puerta de login ---- */
+  #gate { position:fixed; inset:0; z-index:99999; background:var(--fondo); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .card { width:100%; max-width:380px; background:#fff; border-radius:16px; box-shadow:0 12px 40px rgba(15,23,42,.14); padding:28px; }
+  .card h1 { font-size:20px; margin:0; text-align:center; }
+  .card .cap { font-size:12px; color:var(--gris); text-align:center; margin:4px 0 18px; }
+  .card label { font-size:12px; font-weight:600; color:#334155; }
+  .card input { width:100%; padding:10px 12px; font-size:14px; border:1px solid #cbd5e1; border-radius:10px; margin-top:4px; outline:none; }
+  .card input:focus { border-color:var(--rojo); box-shadow:0 0 0 3px rgba(220,38,38,.12); }
+  .fld { margin-bottom:12px; }
+  #g-err { display:none; background:#fef2f2; color:#b91c1c; font-size:12px; border:1px solid #fecaca; border-radius:8px; padding:8px 10px; margin-bottom:12px; }
+  #g-submit { width:100%; padding:11px; font-size:14px; font-weight:700; color:#fff; background:var(--rojo); border:none; border-radius:10px; cursor:pointer; }
+  #g-submit:disabled { opacity:.7; }
+  #g-toggle { background:none; border:none; color:#2563eb; font-size:13px; font-weight:600; cursor:pointer; }
+  .legal { font-size:10px; color:#94a3b8; text-align:center; margin-top:16px; line-height:1.4; }
+
+  @media (max-width:768px){
+    #nav { position:fixed; z-index:50; height:100vh; left:0; top:0; box-shadow:4px 0 20px rgba(0,0,0,.2); transform:translateX(0); transition:transform .2s; }
+    #nav.mobile-hidden { transform:translateX(-100%); }
+    #burger { display:block; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- APP (tras login) -->
+  <div id="app">
+    <aside id="nav">
+      <div class="nav-top">
+        <span class="brand-ico">&#129520;</span>
+        <div class="brand-txt"><b>Caja de Herramientas</b><small>Docente &middot; MINEDU</small></div>
+        <button id="collapse" title="Contraer menú">&#9776;</button>
+      </div>
+      <div class="nav-sec">Herramientas</div>
+      <div id="mods"></div>
+      <div class="nav-foot">
+        <div class="who"><span class="av" id="who-av">?</span><span class="em" id="who-em">&mdash;</span></div>
+        <button id="logout"><span>&#9211;</span><span class="lbl">Cerrar sesión</span></button>
+      </div>
+    </aside>
+    <main>
+      <div class="top">
+        <button id="burger" title="Menú">&#9776;</button>
+        <div><div class="title" id="top-title">&mdash;</div><div class="sub" id="top-sub"></div></div>
+      </div>
+      <iframe id="frame" title="Herramienta"></iframe>
+    </main>
+  </div>
+
+  <!-- LOGIN -->
+  <div id="gate">
+    <div class="card">
+      <h1>Caja de Herramientas</h1>
+      <div class="cap">Para docentes &middot; MINEDU Perú</div>
+      <form id="g-form" autocomplete="on">
+        <div class="fld"><label>Correo electrónico</label><input id="g-email" type="email" autocomplete="username" placeholder="docente@correo.com"></div>
+        <div class="fld"><label>Contraseña</label><input id="g-pass" type="password" autocomplete="current-password" placeholder="Mínimo 8 caracteres"></div>
+        <div class="fld" id="g-pass2-wrap" style="display:none;"><label>Repite la contraseña</label><input id="g-pass2" type="password" autocomplete="new-password"></div>
+        <div id="g-err"></div>
+        <button id="g-submit" type="submit">Ingresar</button>
+      </form>
+      <div class="legal" style="margin-top:14px;">¿No puedes entrar? Solicita tus credenciales al administrador.<br>Tus datos se guardan en la nube y solo tú puedes verlos.<br>&copy; 2026 Martin Cahuana &middot; Derechos reservados</div>
+    </div>
+  </div>
+
+  <script src="assets/supabase.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var SUPABASE_URL = 'https://zdtobqrovsgajoieoubk.supabase.co';
+    var SUPABASE_KEY = 'sb_publishable_M_iDjcSJN5vOxWQp0MLfMw_TGJVgksc';
+
+    // ---- Registro de módulos (agrega aquí nuevas herramientas) ----
+    var MODULES = [
+      { id:'trayectoria', name:'Ficha de Trayectoria', sub:'Anexo N.° 3 · Trayectoria educativa', icon:'\uD83D\uDCD8', file:'modules/trayectoria.html', ready:true },
+      { id:'sesiones',    name:'Sesiones de Aprendizaje', sub:'Próximamente', icon:'\uD83D\uDCDD', ready:false },
+      { id:'actividades', name:'Actividades CNEB',        sub:'Próximamente', icon:'\uD83C\uDFAF', ready:false },
+      { id:'siagie',      name:'Reportes SIAGIE',          sub:'Próximamente', icon:'\uD83D\uDCCA', ready:false }
+    ];
+
+    if (!window.supabase || !window.supabase.createClient) {
+      alert('No se pudo cargar el sistema de cuentas (sin conexión a Internet).');
+      return;
+    }
+    var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:false } });
+    window.__sb = sb;
+
+    var $ = function (id) { return document.getElementById(id); };
+    var mode = 'in', activeId = null;
+
+    // ---------- Login ----------
+    function err(m){ var e=$('g-err'); e.textContent=m; e.style.display='block'; }
+    function clearErr(){ $('g-err').style.display='none'; }
+    function setMode(m){ mode=m; clearErr();
+      if(m==='up'){ $('g-submit').textContent='Crear cuenta'; $('g-pass2-wrap').style.display='block'; $('g-toggle').textContent='¿Ya tienes cuenta? Inicia sesión'; $('g-pass').setAttribute('autocomplete','new-password'); }
+      else { $('g-submit').textContent='Ingresar'; $('g-pass2-wrap').style.display='none'; $('g-toggle').textContent='¿No tienes cuenta? Crear una'; $('g-pass').setAttribute('autocomplete','current-password'); }
+    }
+    function traducir(ex){ var m=(ex&&ex.message)||String(ex);
+      if(/Invalid login credentials/i.test(m)) return 'Correo o contraseña incorrectos.';
+      if(/already registered|already exists|User already/i.test(m)) return 'Ese correo ya tiene una cuenta. Inicia sesión.';
+      if(/Email not confirmed/i.test(m)) return 'Tu correo aún no está confirmado.';
+      if(/Email signups are disabled/i.test(m)) return 'El registro está desactivado en el servidor. Avisa al administrador.';
+      if(/is invalid/i.test(m)) return 'Ese correo no es válido. Prueba con otro.';
+      if(/rate limit|too many|For security/i.test(m)) return 'Demasiados intentos. Espera un momento.';
+      if(/Password should be at least/i.test(m)) return 'La contraseña es demasiado corta.';
+      if(/Legacy API keys|Invalid API key/i.test(m)) return 'Problema con la llave de conexión. Avisa al administrador.';
+      if(/Failed to fetch|NetworkError|fetch/i.test(m)) return 'Sin conexión con el servidor. Revisa tu Internet.';
+      return m;
+    }
+    $('g-form').onsubmit = async function(e){
+      e.preventDefault(); clearErr();
+      var email=($('g-email').value||'').trim(), pass=$('g-pass').value||'';
+      if(!/^\S+@\S+\.\S+$/.test(email)) return err('Escribe un correo electrónico válido.');
+      if(pass.length<8) return err('La contraseña debe tener al menos 8 caracteres.');
+      if(mode==='up' && pass!==($('g-pass2').value||'')) return err('Las contraseñas no coinciden.');
+      var btn=$('g-submit'); btn.disabled=true; var old=btn.textContent; btn.textContent=(mode==='up'?'Creando…':'Ingresando…');
+      try {
+        if(mode==='up'){
+          var r=await sb.auth.signUp({ email:email, password:pass });
+          if(r.error) throw r.error;
+          if(!r.data.session){ setMode('in'); err('Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.'); return; }
+          enter(r.data.user);
+        } else {
+          var r2=await sb.auth.signInWithPassword({ email:email, password:pass });
+          if(r2.error) throw r2.error;
+          enter(r2.data.user);
+        }
+      } catch(ex){ err(traducir(ex)); }
+      finally { btn.disabled=false; btn.textContent=old; }
+    };
+
+    // ---------- Shell ----------
+    function enter(user){
+      $('gate').style.display='none';
+      $('app').classList.add('on');
+      var em = user.email || '';
+      $('who-em').textContent = em;
+      $('who-av').textContent = (em[0]||'?').toUpperCase();
+      renderMods();
+      var first = MODULES.filter(function(m){return m.ready;})[0];
+      if(first) openMod(first.id);
+      checkAdmin();
+    }
+    async function checkAdmin(){
+      // El panel de administración solo se muestra si la Edge Function confirma que eres admin.
+      try {
+        var r = await sb.functions.invoke('admin', { body:{ action:'whoami' } });
+        if (r && r.data && r.data.isAdmin){
+          if(!MODULES.some(function(m){return m.id==='admin';})){
+            MODULES.push({ id:'admin', name:'Administración', sub:'Gestión de docentes', icon:'\uD83D\uDC65', file:'modules/admin.html', ready:true });
+            renderMods();
+          }
+        }
+      } catch(e){ /* función no desplegada aún: el panel simplemente no aparece */ }
+    }
+    function renderMods(){
+      var box=$('mods'); box.innerHTML='';
+      MODULES.forEach(function(m){
+        var b=document.createElement('button');
+        b.className='mod'+(m.id===activeId?' active':'');
+        b.disabled=!m.ready;
+        b.title=m.name+(m.ready?'':' (próximamente)');
+        b.innerHTML='<span class="ico">'+m.icon+'</span><span class="lbl">'+m.name+'</span>'+(m.ready?'':'<span class="badge">pronto</span>');
+        if(m.ready) b.onclick=function(){ openMod(m.id); };
+        box.appendChild(b);
+      });
+    }
+    function openMod(id){
+      var m = MODULES.filter(function(x){return x.id===id;})[0];
+      if(!m || !m.ready) return;
+      activeId=id;
+      $('frame').src = m.file;
+      $('top-title').textContent = m.name;
+      $('top-sub').textContent = m.sub||'';
+      renderMods();
+      if(window.innerWidth<=768) $('nav').classList.add('mobile-hidden');
+    }
+
+    $('collapse').onclick = function(){ $('nav').classList.toggle('collapsed'); };
+    $('burger').onclick = function(){ $('nav').classList.toggle('mobile-hidden'); };
+    if(window.innerWidth<=768) $('nav').classList.add('mobile-hidden');
+
+    $('logout').onclick = async function(){
+      try { await sb.auth.signOut(); } catch(e){}
+      try { sessionStorage.clear(); } catch(e){}
+      location.reload();
+    };
+
+    // ---------- Arranque ----------
+    (async function init(){
+      try { var r=await sb.auth.getSession(); if(r.data && r.data.session){ enter(r.data.session.user); return; } }
+      catch(e){ console.error(e); }
+      $('gate').style.display='flex';
+      $('g-email').focus();
+    })();
+  })();
+  </script>
+</body>
+</html>

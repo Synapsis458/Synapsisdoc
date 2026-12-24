@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Administración · Docentes</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:#f8fafc; color:#0f172a; }
+  .wrap { max-width:960px; margin:0 auto; padding:24px 18px 60px; }
+  h1 { font-size:20px; margin:0 0 2px; }
+  .sub { color:#64748b; font-size:13px; margin-bottom:20px; }
+  .grid { display:grid; grid-template-columns:1fr; gap:18px; }
+  @media(min-width:820px){ .grid { grid-template-columns:320px 1fr; } }
+  .card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:18px; }
+  .card h2 { font-size:14px; margin:0 0 12px; display:flex; align-items:center; gap:8px; }
+  label { font-size:12px; font-weight:600; color:#334155; }
+  input { width:100%; padding:9px 11px; font-size:14px; border:1px solid #cbd5e1; border-radius:9px; margin:4px 0 12px; outline:none; }
+  input:focus { border-color:#dc2626; box-shadow:0 0 0 3px rgba(220,38,38,.12); }
+  .btn { width:100%; padding:10px; font-size:14px; font-weight:700; color:#fff; background:#dc2626; border:none; border-radius:10px; cursor:pointer; }
+  .btn:disabled { opacity:.6; }
+  .btn.sec { background:#fff; color:#334155; border:1px solid #cbd5e1; font-weight:600; }
+  .msg { font-size:12px; border-radius:8px; padding:8px 10px; margin-top:10px; display:none; }
+  .msg.ok { display:block; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; }
+  .msg.err { display:block; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; }
+  .counter { display:flex; align-items:baseline; gap:8px; margin-bottom:12px; }
+  .counter b { font-size:28px; }
+  .counter span { color:#64748b; font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:9px 8px; border-bottom:1px solid #eef2f6; }
+  th { color:#64748b; font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+  td.email { font-weight:600; }
+  .muted { color:#94a3b8; }
+  .del { background:#fff; border:1px solid #fecaca; color:#b91c1c; border-radius:8px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer; }
+  .del:hover { background:#fef2f2; }
+  .you { font-size:10px; background:#eef2ff; color:#3730a3; padding:2px 7px; border-radius:999px; margin-left:6px; }
+  .empty { padding:24px; text-align:center; color:#94a3b8; font-size:13px; }
+  .bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:10px; }
+  .hint { background:#fffbeb; border:1px solid #fde68a; color:#92400e; font-size:12px; border-radius:10px; padding:10px 12px; margin-bottom:16px; line-height:1.4; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Administración de docentes</h1>
+  <div class="sub">Crea, consulta y da de baja a tus docentes-clientes. Cada uno solo ve sus propios datos.</div>
+
+  <div id="gate-msg" class="hint" style="display:none;"></div>
+
+  <div class="grid">
+    <!-- Alta -->
+    <div class="card">
+      <h2>&#10133; Nuevo docente</h2>
+      <form id="f-create">
+        <label>Correo electrónico</label>
+        <input id="c-email" type="email" placeholder="docente@correo.com" autocomplete="off">
+        <label>Contraseña temporal</label>
+        <input id="c-pass" type="text" placeholder="Mínimo 8 caracteres" autocomplete="off">
+        <button class="btn" id="c-btn" type="submit">Crear docente</button>
+        <div id="c-msg" class="msg"></div>
+      </form>
+      <button class="btn sec" id="c-gen" type="button" style="margin-top:8px;">Generar contraseña</button>
+    </div>
+
+    <!-- Lista -->
+    <div class="card">
+      <div class="bar">
+        <div class="counter"><b id="count">—</b><span>docente(s) registrados</span></div>
+        <button class="btn sec" id="refresh" type="button" style="width:auto;padding:8px 14px;">Actualizar</button>
+      </div>
+      <div id="list-box">
+        <div class="empty">Cargando…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/supabase.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SUPABASE_URL = 'https://zdtobqrovsgajoieoubk.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_M_iDjcSJN5vOxWQp0MLfMw_TGJVgksc';
+  var EMBEDDED = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+  var SHELL = EMBEDDED ? '../index.html' : 'index.html';
+
+  if (!window.supabase || !window.supabase.createClient) { alert('No se pudo cargar el sistema de cuentas.'); return; }
+  var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+
+  var $ = function (id) { return document.getElementById(id); };
+  var myEmail = '';
+
+  function call(action, extra) {
+    return sb.functions.invoke('admin', { body: Object.assign({ action: action }, extra || {}) })
+      .then(function (r) {
+        if (r.error) {
+          // Intenta leer el cuerpo de error de la función
+          var ctx = r.error && r.error.context;
+          if (ctx && typeof ctx.json === 'function') { return ctx.json().then(function (j) { throw new Error((j && j.error) || r.error.message); }); }
+          throw new Error(r.error.message || 'Error de conexión con la función admin.');
+        }
+        if (r.data && r.data.error) throw new Error(r.data.error);
+        return r.data;
+      });
+  }
+
+  function fmtDate(s) { if (!s) return '—'; try { return new Date(s).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' }); } catch (e) { return s; } }
+
+  function renderUsers(users) {
+    $('count').textContent = users.length;
+    if (!users.length) { $('list-box').innerHTML = '<div class="empty">Aún no has dado de alta a ningún docente.</div>'; return; }
+    users.sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });
+    var rows = users.map(function (u) {
+      var you = (u.email || '').toLowerCase() === myEmail ? '<span class="you">tú</span>' : '';
+      var btn = you ? '' : '<button class="del" data-id="' + u.id + '" data-em="' + (u.email || '') + '">Dar de baja</button>';
+      return '<tr><td class="email">' + (u.email || '—') + you + '</td>'
+        + '<td class="muted">' + fmtDate(u.created_at) + '</td>'
+        + '<td class="muted">' + (u.last_sign_in_at ? fmtDate(u.last_sign_in_at) : 'nunca') + '</td>'
+        + '<td style="text-align:right;">' + btn + '</td></tr>';
+    }).join('');
+    $('list-box').innerHTML = '<table><thead><tr><th>Correo</th><th>Alta</th><th>Último ingreso</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+    Array.prototype.forEach.call(document.querySelectorAll('.del'), function (b) {
+      b.onclick = function () { delUser(b.getAttribute('data-id'), b.getAttribute('data-em')); };
+    });
+  }
+
+  function load() {
+    $('list-box').innerHTML = '<div class="empty">Cargando…</div>';
+    call('list').then(function (d) { renderUsers(d.users || []); })
+      .catch(function (e) { $('list-box').innerHTML = '<div class="empty">No se pudo cargar: ' + e.message + '</div>'; });
+  }
+
+  function msg(el, text, ok) { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+
+  function genPass() {
+    var c = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var s = ''; for (var i = 0; i < 10; i++) s += c[Math.floor(Math.random() * c.length)];
+    return s;
+  }
+  $('c-gen').onclick = function () { $('c-pass').value = genPass(); };
+
+  $('f-create').onsubmit = function (e) {
+    e.preventDefault();
+    var email = ($('c-email').value || '').trim();
+    var pass = $('c-pass').value || '';
+    var m = $('c-msg');
+    if (!/^\S+@\S+\.\S+$/.test(email)) { msg(m, 'Escribe un correo válido.', false); return; }
+    if (pass.length < 8) { msg(m, 'La contraseña debe tener al menos 8 caracteres.', false); return; }
+    $('c-btn').disabled = true; $('c-btn').textContent = 'Creando…';
+    call('create', { email: email, password: pass }).then(function () {
+      msg(m, 'Docente creado: ' + email + '  ·  contraseña: ' + pass + '  (compártela con él/ella)', true);
+      $('c-email').value = ''; $('c-pass').value = '';
+      load();
+    }).catch(function (err) { msg(m, err.message, false); })
+      .finally(function () { $('c-btn').disabled = false; $('c-btn').textContent = 'Crear docente'; });
+  };
+
+  function delUser(id, em) {
+    if (!confirm('¿Dar de baja a "' + em + '"? Perderá el acceso. (Sus datos quedan en la nube salvo que los borres aparte.)')) return;
+    call('delete', { id: id }).then(function () { load(); })
+      .catch(function (err) { alert('No se pudo dar de baja: ' + err.message); });
+  }
+
+  $('refresh').onclick = load;
+
+  async function init() {
+    var r = await sb.auth.getSession();
+    if (!(r.data && r.data.session)) { (EMBEDDED ? window.top : window).location.href = SHELL; return; }
+    myEmail = (r.data.session.user.email || '').toLowerCase();
+    // Verifica que de verdad sea admin (la función es la autoridad real)
+    try {
+      var who = await call('whoami');
+      if (!who || !who.isAdmin) {
+        $('gate-msg').style.display = 'block';
+        $('gate-msg').textContent = 'Esta sección es solo para administradores.';
+        document.querySelector('.grid').style.display = 'none';
+        return;
+      }
+    } catch (e) {
+      $('gate-msg').style.display = 'block';
+      $('gate-msg').innerHTML = 'El panel aún no está activo: falta desplegar la Edge Function <b>admin</b> en Supabase (ver README). Detalle: ' + e.message;
+      document.querySelector('.grid').style.display = 'none';
+      return;
+    }
+    load();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+</body>
+</html>
